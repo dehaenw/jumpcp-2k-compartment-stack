@@ -107,9 +107,20 @@ leaderboard is a held-out set that stops being one after a few probes.
    which is theirs to distribute. The two bundle chunks and the manifest **must** be
    committed; confirm with `git status --porcelain models/`.
 2. Push to a public repository and record the commit hash.
-3. From a clean clone of that commit, run `docker build .` and `bash src/run_container.sh`
-   once more. This is the only test of what the evaluation server actually does, and
-   it is the one that catches a file that was gitignored by accident.
+3. From a clean clone of that commit, build and run. This is the only test of what
+   the evaluation server actually does, and the one that catches a file gitignored by
+   accident. The fixture and the held-out bundle are test inputs and are deliberately
+   not in the repository, so they are mounted from the working checkout:
+
+   ```bash
+   git clone <url> /tmp/clone && cd /tmp/clone && docker build -t jumpcp-clone .
+   ```
+
+   ```bash
+   docker run --rm -v $CHECKOUT/data/container_fixture:/fixture:ro -v $CHECKOUT/models/final_bundle_no_source_2.joblib:/submission/models/final_bundle.joblib:ro -v $CHECKOUT/src/container_test.py:/submission/container_test.py:ro -e OMP_NUM_THREADS=16 jumpcp-clone python /submission/container_test.py
+   ```
+
+   It must print `CONTAINER_OK` and the same accuracies as the working-tree build.
 4. Fill the form at <https://huggingface.co/spaces/ai-lab-jku/jumpcp-challenge>,
    Submit tab.
 
