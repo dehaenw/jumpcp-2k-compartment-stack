@@ -32,8 +32,11 @@ R1 = {"loso": {"poscon": 0.698, "target": 0.129},
       "lb": {"poscon": 0.669, "target": 0.073}}
 RATIO = {g: R1["lb"][g] / R1["loso"][g] for g in R1["lb"]}
 
-# our per-source LOSO accuracies, from src/per_source.py, seven sources with
-# target plates (source_1 and source_15 have none and cannot inform TARGET)
+# Our per-source LOSO accuracies, from src/per_source.py, for the seven sources with
+# target plates (source_1 and source_15 have none and cannot inform TARGET). These
+# literals are the ones PREREGISTRATION.md was written against and are kept so it
+# stays reproducible; `load_variant` adds further variants from the JSON that
+# src/per_source.py --json writes, rather than having them retyped.
 OURS = {
     "no_cnn": {
         "source_2":  (0.7996, 0.1926), "source_3":  (0.7108, 0.1214),
@@ -49,6 +52,14 @@ OURS = {
 # the two sources without target plates, POSCON only, for the full nine-source mean
 POSCON_ONLY = {"no_cnn": {"source_1": 0.5395, "source_15": 0.5221},
                "with_cnn": {"source_1": 0.5539, "source_15": 0.5876}}
+
+
+def load_variant(name: str, path: str) -> None:
+    """Add a variant measured by `src/per_source.py --json` under `name`."""
+    import json
+    d = json.load(open(path))
+    OURS[name] = {k: tuple(v) for k, v in d["with_target"].items()}
+    POSCON_ONLY[name] = dict(d["poscon_only"])
 
 
 def mix_of(poscon: float, target: float) -> float:
@@ -143,10 +154,15 @@ def predictive(variant: str, n: int = 200000, seed: int = 7) -> np.ndarray:
 
 
 def main() -> None:
+    import glob, os
+    for f in sorted(glob.glob(f"{os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}"
+                              "/data/per_source_*.json")):
+        load_variant(os.path.basename(f)[11:-5], f)
+    print("variants: " + ", ".join(sorted(OURS)) + "\n")
     print("rank-1 transfer ratios read off the leaderboard: "
           f"poscon {RATIO['poscon']:.3f}  target {RATIO['target']:.3f}\n")
 
-    for variant in ("no_cnn", "with_cnn"):
+    for variant in sorted(OURS):
         p, t, m = loso(variant)
         print(f"=== {variant}:  LOSO poscon {p:.4f}  target {t:.4f}  "
               f"test mix {m:.4f} ===")
@@ -183,7 +199,7 @@ def main() -> None:
     # how our per-source spread compares with rank 1's, on the two sources they name
     print("the predictive distribution PREREGISTRATION.md commits to")
     LB = {"rank 1": 0.282, "rank 2": 0.269, "rank 3": 0.259}
-    for variant in ("no_cnn", "with_cnn"):
+    for variant in sorted(OURS):
         d = predictive(variant)
         q = np.percentile(d, [5, 10, 25, 50, 75, 90, 95])
         print(f"  {variant:9} median {q[3]:.3f}   "

@@ -273,3 +273,74 @@ Honest list of what is outside the arithmetic above.
 - **Everything about this submission was chosen on nine public sources**, features,
   routing rule, member set, thresholds and all. The 0.012 selection premium is the
   part that was measured; it is a lower bound on the part that exists.
+
+---
+
+## Addendum, 29 November 2026 — four-quadrant inference, measured
+
+Written after the original seven sections and before any leaderboard probe. The
+predictions in section 5 stand; this records what changed between writing them and
+freezing the bundle, and re-states the numbers those predictions were computed from.
+
+**What changed.** The CNN member was *measured* reading one cached 250px quadrant per
+image, because that is all the tile cache holds. The container has the full 500px
+field, so it crops all four native quadrants and averages the logits. On held-out
+source 2 that is worth +0.069 **on the CNN member alone** (0.4480 -> 0.5167), with the
+choice of quadrant and the recomputed per-plate pixel statistics both neutral
+(0.4487). The submission therefore ran a configuration that had never had a LOSO
+number of its own, so all nine control folds were refit and re-predicted with four
+quadrants (`src/stack_cnn4.py`, `logs/cnn4.log`). The CNN member gains on every fold:
+
+| source | 1 quadrant | 4 quadrants | gain |
+|---|---|---|---|
+| source_1 | 0.4391 | 0.5020 | +0.063 |
+| source_2 | 0.4492 | 0.5157 | +0.067 |
+| source_3 | 0.4078 | 0.4816 | +0.074 |
+| source_5 | 0.5607 | 0.6161 | +0.055 |
+| source_7 | 0.1621 | 0.1873 | +0.025 |
+| source_8 | 0.5156 | 0.5682 | +0.053 |
+| source_10 | 0.6186 | 0.7086 | +0.090 |
+| source_11 | 0.5014 | 0.6075 | +0.106 |
+| source_15 | 0.4475 | 0.5104 | +0.063 |
+
+After dilution in a five-member equal-weight control blend, the stack moves far less:
+
+| | POSCON | TARGET | LOSO test mix |
+|---|---|---|---|
+| single-quadrant CNN, what section 5 used | 0.7040 | 0.1379 | 0.3304 |
+| four-quadrant CNN, what the container runs | 0.7076 | 0.1379 | **0.3317** |
+
+**+0.0013.** A +0.07 gain on one of five equally weighted members, on the route that
+carries 36% of the test mix, is +0.001 overall. This is the same arithmetic that made
+the CNN worth +0.007 instead of its standalone accuracy, and it is why the predictions
+barely move: the predictive median goes 0.275 -> **0.276**, P(beat rank 1) 0.37 ->
+**0.39**, P(top 3) 0.79 -> **0.81**. Section 5's numbers are the ones to judge; if a
+reader prefers one figure, use 0.276. Nothing in section 6's decision rules changes.
+
+**Which variant we submit, and the header table.** Section 5 priced two variants
+because the choice was still open when it was written. It is now closed: we submit
+**the CNN variant**. The header table at the top of this file therefore describes
+the bundle we are *not* submitting -- its byte count, its sha256, its "no torch"
+image, its six members and its 0.3244 all belong to the no-CNN variant, and are
+left as written because that is what a preregistration is for. The frozen bundle
+is:
+
+| sha256 | `505c2abaa32e967a7d43557323a63db275b995a1b0bf4b5b4ec044fa98abb72f` |
+|---|---|
+| bytes | 188,494,113 |
+| written | 28 November 2026 21:12 |
+| members | control route 5 (4 feature + 1 CNN), target route 3 |
+
+**One metric subtlety, stated now.** Our LOSO test mix takes a mean over sources
+within each subset and then weights the subsets; the leaderboard pools images across
+the four private sources. Those differ whenever the four sources have unequal image
+counts and unequal accuracy, and the two are correlated here, so the pooled figure is
+the one that will be published and ours is not an unbiased estimate of it. The
+source-resampling interval in section 5 covers which four sources, not this.
+
+**One risk section 7 does not list.** Runtime. 46,150 images at the container's
+measured CPU throughput is ~65-100 minutes depending on the host, the CNN's five
+passes included. No time limit is published anywhere we could find. If the evaluation
+server has one and it is under an hour, this entry fails to produce output at all,
+which is a different failure mode from scoring badly, and it would not be visible in
+any of the distributions above.

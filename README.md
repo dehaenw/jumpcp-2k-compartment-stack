@@ -38,15 +38,17 @@ mostly controls is moved to the 8-class model, which guards against plate sizes 
 do not exist in the public data. Each route is an **equal-weight blend**. The control
 route blends shrinkage LDA, histogram gradient boosting, two MLPs (dropout 0.7 and
 0.3, seven seeds each) and a 250px ResNet18 whose BatchNorm statistics are
-re-estimated on each test plate. The target route blends three MLPs: dropout 0.7 on
+re-estimated on each test plate and whose logits are averaged over the field's
+four quadrants. The target route blends three MLPs: dropout 0.7 on
 each of the two feature matrices and dropout 0.3 on the whitened one. Equal weights
 because a nested weight search scored *worse* than equal weighting, and tuned
 weights scored better only on the folds they were tuned on.
 
 Everything above is label-free at test time, so the submission needs only the
-unlabelled test images and their (source, batch, plate) identifiers. It runs on CPU
-in roughly 70 minutes for the 46,150 test images, measured in the container. **Be careful with the headline number
-below:** the member set was chosen on the same nine folds the number is read from,
+unlabelled test images and their (source, batch, plate) identifiers. It runs on CPU,
+in 65 to 100 minutes for the 46,150 test images depending on the host, measured in
+the container. **Be careful with the headline number below:** the member set was
+chosen on the same nine folds the number is read from,
 which is measurably worth 0.012, and the leave-one-source-out metric is known to
 overstate the leaderboard — by 0.041 overall for the current rank-1 entry, and by
 much more on TARGET than on POSCON. [PREREGISTRATION.md](PREREGISTRATION.md) works
@@ -60,11 +62,11 @@ same protocol.
 
 | | this stack | rank-1 entry | gap |
 |---|---|---|---|
-| POSCON (8 compounds) | **0.704** | 0.698 | +0.006 |
+| POSCON (8 compounds) | **0.708** | 0.698 | +0.010 |
 | TARGET (301 compounds) | **0.138** | 0.129 | +0.009 |
 | REST (1,926 compounds) | 0.000 | 0.000 | 0 |
-| LOSO test mix | **0.3304** | 0.323 | +0.007 |
-| predicted leaderboard | 0.275 (80%: 0.250-0.300) | 0.282 actual | -0.007 |
+| LOSO test mix | **0.3317** | 0.323 | +0.009 |
+| predicted leaderboard | 0.276 (80%: 0.251-0.302) | 0.282 actual | -0.006 |
 
 `src/verify_submission.py` runs a bundle fitted without source 2 through the
 submission's own code path on that source's 13,335 images and reproduces the research

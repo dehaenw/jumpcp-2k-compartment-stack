@@ -96,7 +96,7 @@ def member_probs(members, mats: dict, rows: np.ndarray, classes: np.ndarray,
 
     `extra` is (probabilities, classes) for a member that does not read a feature
     matrix -- the CNN, which reads pixels. It counts as one member, so passing it is
-    what makes the blend the seven-member one the 0.3304 was measured with rather
+    what makes the blend the seven-member one the 0.3317 was measured with rather
     than the six-member one at 0.3244.
     """
     feats = [m for m in members if m["kind"] in ("sk", "mlp")]

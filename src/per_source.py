@@ -28,6 +28,10 @@ def main() -> None:
     ap.add_argument("--control", required=True, help="comma-separated members")
     ap.add_argument("--target", required=True)
     ap.add_argument("--suffix", default="sh0.05_c438")
+    ap.add_argument("--json", default="",
+                    help="also write the per-source accuracies here, so "
+                         "src/calibrate_lb.py reads them instead of a hand-copied "
+                         "table -- eighteen numbers is too many to retype safely")
     a = ap.parse_args()
     want = {"control": a.control.split(","), "target": a.target.split(",")}
 
@@ -94,6 +98,18 @@ def main() -> None:
     print("  " + "  ".join(f"{both[i]}={mixes[i]:.3f}" for i in order))
     print(f"\nmean of the 4 worst of {len(both)}: {np.sort(mixes)[:4].mean():.4f}"
           "   <- four unseen sources drawn from the hard end")
+
+    if a.json:
+        import json
+        json.dump({"control": a.control, "target": a.target, "suffix": a.suffix,
+                   "loso_test_mix": tot,
+                   "per_subset_mean": {g: means[g] for g in TEST_MIX},
+                   "with_target": {s_: [acc[s_]["poscon"], acc[s_]["target"]]
+                                   for s_ in sources if "target" in acc[s_]},
+                   "poscon_only": {s_: acc[s_]["poscon"]
+                                   for s_ in sources if "target" not in acc[s_]}},
+                  open(a.json, "w"), indent=1)
+        print(f"wrote {a.json}")
 
 
 if __name__ == "__main__":

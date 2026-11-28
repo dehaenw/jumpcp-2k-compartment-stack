@@ -23,8 +23,8 @@ What it does, all of it label-free:
 
 Trained on JUMPCP-2k-500 only. Nothing from sources 4, 6, 9 or 13.
 
-Leave-one-source-out over the nine public sources: test mix 0.3304, POSCON 0.704,
-TARGET 0.138. See NOTES.md for what in that number was chosen on those same folds,
+Leave-one-source-out over the nine public sources: test mix 0.3317, POSCON 0.708,
+TARGET 0.138, measured with the four-quadrant inference this file runs. See NOTES.md for what in that number was chosen on those same folds,
 and PREREGISTRATION.md for what it is expected to be worth here.
 """
 from __future__ import annotations

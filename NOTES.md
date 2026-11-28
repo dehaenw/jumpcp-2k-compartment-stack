@@ -615,7 +615,7 @@ nuclei, cytoplasm and rings around nuclei -- and in their LDA+boosting ensemble.
 
 That diagnosis turned out to be right about the features and right about the
 boosting, and the sections below close the gap and pass it: the compartment block is
-worth +0.015 and boosting +0.008. The current best is 0.3304; this 0.2679 is kept
+worth +0.015 and boosting +0.008. The current best is 0.3317; this 0.2679 is kept
 because the ablation above is what the later sections are measured against.
 
 ### Rebuilding the stack on the 500px features
@@ -1046,12 +1046,13 @@ for the best feature member. That is what an ensemble member is for.
 | | POSCON | TARGET | LOSO |
 |---|---|---|---|
 | six feature members, equal weights | 0.687 | 0.138 | 0.3244 |
-| + CNN on the control route | **0.704** | 0.138 | **0.3304** |
+| + CNN on the control route, one quadrant | 0.704 | 0.138 | 0.3304 |
+| + CNN on the control route, four quadrants | **0.708** | 0.138 | **0.3317** |
 | + CNN on both routes | 0.704 | 0.139 | 0.3309 |
 | the same, weights searched per fold (nested) | 0.694 | 0.141 | 0.3286 |
 | rank-1 entry | 0.698 | 0.129 | 0.323 |
 
-The CNN is worth **+0.006** at equal weights, and it takes POSCON to 0.704, past the
+The CNN is worth **+0.007** at equal weights, and it takes POSCON to 0.708, past the
 rank-1 entry's 0.698, while TARGET was already ahead. Note that the nested weight
 search *loses* to equal weights here (0.3286 against 0.3304): with seven members and
 nine folds it has started overfitting its own selection, which is the same lesson as
@@ -1060,11 +1061,48 @@ every other selection result in this file. Equal weights it is.
 Adding the CNN on the target route as well is worth 0.0005, which is noise, so it
 goes on the control route only -- one fewer thing to be wrong about.
 
+### Four quadrants at inference, and why a +0.07 member gain is worth +0.001
+
+The tile cache holds one native 250px quadrant per image -- that is what made the CNN
+affordable at all -- so every LOSO number above was measured reading that one
+quadrant. The container does not have the cache. It has the full 500px field, so it
+crops all four native quadrants and averages the logits, which is free: the four
+crops are one batch, and BatchNorm is adapted on one quadrant per plate because
+adapting on all four is worth +0.0019 for four times the passes.
+
+This is a real gain on the member. On held-out source 2 the CNN goes 0.4480 -> 0.4923
+-> 0.5167 for one, two and four quadrants, and the two things that could have
+confounded it are both flat: cropping quadrant 0 from the field instead of reading it
+from the cache scores 0.4487 against 0.4480, and recomputing the per-plate pixel
+statistics from the 500px field rather than the stored 250px ones moves nothing,
+despite the statistics themselves differing by up to 21 and 58 counts.
+
+Because the submitted configuration had no LOSO number of its own, `src/stack_cnn4.py`
+refits all nine control folds and re-predicts with four quadrants. The refits
+reproduce the originals where they overlap (source_1 0.4391 vs 0.4407, source_2
+0.4492 vs 0.4476), so the comparison is clean, and the gain is on every fold:
++0.025 (source_7) to +0.106 (source_11), median +0.063.
+
+| | POSCON | TARGET | LOSO test mix |
+|---|---|---|---|
+| one quadrant | 0.7040 | 0.1379 | 0.3304 |
+| four quadrants | 0.7076 | 0.1379 | **0.3317** |
+
+**+0.0013**, from a member gain of +0.063. The arithmetic is worth internalising,
+because it is the same arithmetic that holds for every remaining idea in this file:
+the CNN is one of five equally weighted members, so a member gain is divided by five;
+it sits on the control route, which is 36% of the test mix; and POSCON was already at
+0.70, so the ensemble was mostly getting these images right without it. 0.063 / 5 x
+0.36 = 0.0045 is the naive estimate, and the measured 0.0013 is smaller still,
+because the images the extra quadrants fix are largely ones the other four members
+already had. Nothing on the control route can be worth much from here. The 55% of the
+mix sitting on TARGET at 0.138 is where the headroom is.
+
 ### The submission, and what verifying it caught
 
 `submission/submission.py` plus `src/infer.py` are the inference path;
-`src/train_final.py` fits the six members on all nine public sources and writes
-one 146 MB bundle. The Dockerfile copies the *same* `src/` modules the
+`src/train_final.py` fits the feature members on all nine public sources and, with
+`--cnn`, embeds the ResNet18's weights beside them, writing one 188 MB bundle. The Dockerfile copies the *same* `src/` modules the
 leave-one-source-out numbers were measured with -- `features.py`, `loso.py`,
 `router.py`, `stack.py` -- rather than a reimplementation of them, because the two
 bugs below were both reimplementation drift and neither had a local symptom.
@@ -1140,17 +1178,18 @@ know is to put the two numbers side by side.
 
 ### Where the remaining headroom is
 
-Current best: **LOSO test mix 0.3304**, POSCON 0.704, TARGET 0.138, from 438
+Current best: **LOSO test mix 0.3317**, POSCON 0.708, TARGET 0.138, from 438
 compartment-resolved features on 500px tiles with per-route preprocessing, routing,
 and an equal-weight blend of shrinkage LDA, histogram boosting, four MLP members at
 two dropout levels on two matrices (seven seeds each) and a 250px ResNet18 on the
-control route. That projects to roughly **0.290** on the leaderboard against the
-current top entry's 0.282, with the caveat above about what was chosen on these
-folds.
+control route. Projecting that onto the leaderboard is not a matter of subtracting a
+constant -- see PREREGISTRATION.md, which reads rank 1's own LOSO-to-leaderboard
+shift per subset and lands on **0.276**, a tie with the current top entry's 0.282
+rather than a win.
 
 The arc of this session, for the record: 0.2679 (500px LDA) -> 0.2755 (boosting)
 -> 0.2806 (MLP) -> 0.3078 (seeds and a second matrix) -> 0.3244 (compartment
-features) -> 0.3304 (CNN).
+features) -> 0.3304 (CNN) -> 0.3317 (four-quadrant CNN inference).
 
 What is left, in order of expected value:
 
@@ -1172,7 +1211,7 @@ What is left, in order of expected value:
 5. **Multi-tile inference for the CNN.** It trains and predicts on one of the four
    quadrants. Averaging logits over all four is pure test-time gain, and the 500px
    array has to be streamed for feature extraction anyway.
-6. **POSCON is no longer the deficit.** At 0.704 it is past the rank-1 entry's 0.698.
+6. **POSCON is no longer the deficit.** At 0.708 it is past the rank-1 entry's 0.698.
    TARGET at 0.138 against their 0.129 is also ahead. There is no obvious remaining
    asymmetry to exploit, which is itself worth knowing.
 
