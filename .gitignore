@@ -1,0 +1,20 @@
+# Everything derived. The repository carries the code, the submission bundle (as
+# chunks, see src/split_bundle.py) and the write-ups; images, features, cached
+# predictions and intermediate checkpoints are rebuilt by the scripts in src/.
+data/
+cache/
+logs/
+.venv/
+env/*
+!env/project.env.example
+ref/
+__pycache__/
+*.pyc
+*.npy
+*.npz
+*.parquet
+# the assembled bundle is reconstructed from the chunks that are committed
+models/final_bundle.joblib
+models/final_bundle_no_*.joblib
+models/*.pt
+jumpcp_challenge_report.pdf

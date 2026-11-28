@@ -1,0 +1,22 @@
+# The research environment. The submission needs far less -- see
+# submission/requirements.txt, which is what the evaluation server installs.
+#
+# These versions are the ones that pickled models/final_bundle.joblib. The
+# submission's pins must keep matching them or scikit-learn refuses to unpickle.
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+scikit-image==0.26.0
+pandas==3.1.1
+pyarrow==26.0.1
+joblib==1.6.0
+
+# training only. The submission installs the CPU wheels of the same versions.
+torch==2.11.0
+torchvision==0.26.0
+
+# fetching JUMPCP-2k-500 from Hugging Face
+huggingface-hub==2.5.0
+
+# only for the molecular experiments in NOTES.md, all of which were null results
+rdkit==2026.9.2

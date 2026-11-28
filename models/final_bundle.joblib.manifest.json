@@ -1,0 +1,9 @@
+{
+ "file": "final_bundle.joblib",
+ "sha256": "505c2abaa32e967a7d43557323a63db275b995a1b0bf4b5b4ec044fa98abb72f",
+ "bytes": 188494113,
+ "parts": [
+  "final_bundle.joblib.part00",
+  "final_bundle.joblib.part01"
+ ]
+}

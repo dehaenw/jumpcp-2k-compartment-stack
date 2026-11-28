@@ -1,0 +1,17 @@
+# The working directory holds 193 GB of images and caches. Without this the build
+# context alone would be larger than any sane docker daemon will accept.
+data/
+cache/
+logs/
+ref/
+env/
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+models/*.pt
+models/final_bundle.joblib
+models/final_bundle_no_*.joblib
+*.npy
+*.npz
+*.parquet
