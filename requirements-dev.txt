@@ -20,3 +20,4 @@ huggingface-hub==2.5.0
 
 # only for the molecular experiments in NOTES.md, all of which were null results
 rdkit==2026.9.2
+tabicl==2.2.0   # src/probe_tabicl.py only, never in the container

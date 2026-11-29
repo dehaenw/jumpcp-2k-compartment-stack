@@ -1098,6 +1098,63 @@ because the images the extra quadrants fix are largely ones the other four membe
 already had. Nothing on the control route can be worth much from here. The 55% of the
 mix sitting on TARGET at 0.138 is where the headroom is.
 
+### A tabular foundation model on the target route is a null result
+
+TabICL (2.2.0, BSD-3, Inria Soda) is an in-context tabular model: the training rows
+are the context at prediction time. On paper the target route is its ideal case --
+301 classes with a median of 76 training rows each, 438 numeric columns, no semantics
+to exploit -- and that is the regime where tabular foundation models beat gradient
+boosting and MLPs on published benchmarks.
+
+The question worth asking is not whether it beats one MLP. A fourth member gaining
++0.02 over three equal members, weighted by TARGET's 0.549 share of the mix and then
+discounted by its ~0.57 transfer ratio, is +0.002 on the board -- below the counting
+noise. So the bar was the **blend**: TabICL had to beat the equal-weight average of
+m7 + m7a + m3, seven seeds each, on the same held-out source and the same rows.
+`src/probe_tabicl.py` builds the fold with `stack.load_all` and reads the baseline out
+of `data/stack/*.npz` rather than retyping it.
+
+| held out | blend of 3 | TabICL alone | blend of 4 | delta |
+|---|---|---|---|---|
+| source_2 (easiest) | 0.2010 | 0.1633 | 0.2032 | +0.0022 |
+| source_7 (median) | 0.1437 | 0.1170 | 0.1446 | +0.0009 |
+| source_11 (hardest) | 0.1208 | 0.0926 | 0.1234 | +0.0027 |
+| **mean** | **0.1552** | 0.1243 | 0.1571 | **+0.0019** |
+
+It loses to the blend on all three folds by 0.027 to 0.038, and loses to the best
+*single* member too. As a fourth member it adds +0.0019 on the TARGET subset, which is
+**+0.0011 on the LOSO test mix and +0.0006 projected on the leaderboard** -- four
+images on a 2,240-row fold. Not shipped.
+
+Three things rule out the obvious objections:
+
+- **Not the feature count.** TabICL was pretrained on <=100 columns and ours is 438,
+  so PCA first looks like the fix. It is the opposite: 438 scores 0.1170, PCA-100
+  0.0982, PCA-50 0.0866. More columns is strictly better, so the width is not binding.
+- **Not the ensemble size.** `n_estimators` 1 / 8 / 32 gives 0.0848 / 0.1170 / 0.1286,
+  clearly flattening and still short of 0.1437 at 32. The 32-member run wanted 42 GB
+  of CPU memory and 361 s on a GPU for 2,240 rows.
+- **Not decorrelation.** The CNN earned its place on the control route by being right
+  where the feature path was structurally blind -- source 15 has no RNA channel at
+  all. TabICL is right on a flat 2.9-3.5% of the blend's errors on all three folds,
+  which is what an undifferentiated model looks like.
+
+**Why the regime argument fails here.** Benchmarks that favour tabular foundation
+models measure i.i.d. generalisation. Our metric is a source shift, and everything
+that has moved it in this project changed what the features *see* -- resolution
+(+0.070), compartment segmentation (+0.015) -- or how they are normalised per plate.
+TabICL is another head on the same 438 columns, and the shift has already been
+handled before any head reads them. A head swap was worth something exactly once, when
+the MLP replaced LDA on 301 classes, and that was a capacity argument, not a
+foundation-model one.
+
+**And it could not ship anyway.** Runtime has no network, so the checkpoint would need
+baking in at build time -- legal, since the build does have network. But the context
+*is* the model: 22k rows x 438 columns of attention per prediction batch, 98 s on an
+RTX 3070 Ti for 2,240 rows at `n_estimators=8`. For 46,150 test images on an unknown
+CPU, against an entry already at 65-100 minutes with no published time limit, that is
+not a trade worth making for +0.0006.
+
 ### The submission, and what verifying it caught
 
 `submission/submission.py` plus `src/infer.py` are the inference path;
@@ -1208,12 +1265,18 @@ What is left, in order of expected value:
 4. **The CNN is single-seed.** Seven seeds of the MLP were worth +0.012; the CNN has
    one, and each seed costs two and a half hours rather than ten seconds. Two or
    three seeds of the control-route CNN is the largest remaining free gain.
-5. **Multi-tile inference for the CNN.** It trains and predicts on one of the four
-   quadrants. Averaging logits over all four is pure test-time gain, and the 500px
-   array has to be streamed for feature extraction anyway.
+5. ~~**Multi-tile inference for the CNN.**~~ Done, and measured: +0.063 on the member
+   and +0.0013 on the stack. The section above has the dilution arithmetic, which is
+   the reason items 1 and 3 are above items 4 and 5 in this list.
 6. **POSCON is no longer the deficit.** At 0.708 it is past the rank-1 entry's 0.698.
    TARGET at 0.138 against their 0.129 is also ahead. There is no obvious remaining
    asymmetry to exploit, which is itself worth knowing.
+7. ~~**A tabular foundation model on the 438 features.**~~ Closed: TabICL loses to the
+   target route's three-MLP blend on all three folds tried and is worth +0.0006
+   projected as a fourth member. The section above has the numbers and why the usual
+   escape hatches (PCA to the pretraining width, more estimators) make it worse rather
+   than better. The remaining headroom is in what the features see, not in the head
+   that reads them.
 
 ## Validation protocol
 
