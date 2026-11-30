@@ -1098,6 +1098,66 @@ because the images the extra quadrants fix are largely ones the other four membe
 already had. Nothing on the control route can be worth much from here. The 55% of the
 mix sitting on TARGET at 0.138 is where the headroom is.
 
+### How small can this get: a half-megabyte linear surrogate reaches 0.2996
+
+The submitted bundle is 188 MB and 97% of that is weights that barely matter per
+byte: five MLP groups at 27-32 MB each (seven seeds apiece) and a 45 MB ResNet18.
+The rank-1 entry is 6.9 MB. A linear model over the same 438 features is
+438 x 301 + 438 x 8 weights, so the interesting question is how much of the stack
+survives being flattened into half a megabyte. `src/linear_probe.py`.
+
+| config | params | fp32 | LOSO test mix | POSCON | TARGET | projected LB |
+|---|---|---|---|---|---|---|
+| LDA, as cached | - | 3.1 MB stored | 0.2835 | 0.6362 | 0.0972 | 0.241 |
+| linear softmax, hard labels (`lin`) | 137k | 0.55 MB | 0.2916 | 0.6324 | 0.1144 | - |
+| distilled from one MLP (`linkd`) | 137k | 0.55 MB | 0.2918 | 0.6223 | 0.1214 | - |
+| **distilled from four (`linkd4`)** | **137k** | **0.55 MB** | **0.2996** | 0.6373 | 0.1257 | **0.249** |
+| three linear members | 409k | 1.63 MB | **0.3021** | 0.6370 | 0.1306 | 0.251 |
+| LDA + HGB + linear | - | ~10 MB | 0.2935 | 0.6622 | 0.0983 | - |
+| the submitted stack | ~48M | 188.49 MB | 0.3317 | 0.7076 | 0.1379 | 0.276 |
+
+**A single linear model gets to 0.2996, which is 90% of the stack at 0.3% of the
+size.** It also beats the LDA + histogram-boosting combination at 0.2935, so on this
+feature set the best sub-megabyte model is better than the best few-megabyte one, and
+the trees buy POSCON (0.6622) at the cost of TARGET (0.0983).
+
+Three things are worth separating out.
+
+**Replacing LDA with a plain linear softmax is worth +0.008 on its own**, nearly all
+of it on TARGET (0.0972 -> 0.1144). LDA's shrunk shared covariance is the wrong prior
+for 301 classes with 76 rows each; a discriminatively fitted linear map with weight
+decay is simply better, and weight decay is not what carries it -- sweeping it over
+four orders of magnitude moves the held-out folds by under 0.005 until 10, where
+everything collapses.
+
+**Distillation adds another +0.008, but only from an ensemble of teachers.** One
+teacher is worth +0.0002 overall (it trades POSCON for TARGET); four -- dropout 0.3
+and 0.7, each on both the whitened and the centred matrix -- is worth +0.008. A
+teacher may read features the student cannot, which is the whole point: the student is
+the thing that has to stay small.
+
+The leave-one-source-out boundary is the subtle part of distilling here. A student
+needs teacher soft labels on its *training* rows, and the cached members hold only
+held-out predictions, so the teachers are refit per fold and asked for their
+predictions on the rows they were just fitted on. Those labels are in-sample and
+therefore overconfident, which costs some of the usual benefit. Reaching for another
+fold's cached predictions would have been cheaper and would have leaked: the model
+that predicts source o was trained on every other source, the held-out one included.
+
+**Seed averaging, which bought +0.012 on the MLPs, buys +0.001 here** (0.2996 ->
+0.3007 over three seeds). A linear softmax under weight decay has essentially one
+solution, so the seeds agree and there is nothing to average. The three-member gain
+at 0.3021 comes from members with *different objectives* -- hard labels, one teacher,
+four teachers -- not from replicas.
+
+**What a tiny entry would actually look like.** 0.27 MB in fp16, and no torch at
+inference at all: a standardise, a matmul and a softmax in numpy. That drops the image
+from 1.6 GB back to ~710 MB, removes the CNN's five passes over the 500px fields, and
+brings runtime down to roughly feature extraction alone -- about 40 minutes instead of
+65-100, which also retires the unpublished-time-limit risk. The cost is 0.027 of
+projected leaderboard score: 0.249 against 0.276, which is about rank 4 rather than
+contending for rank 1.
+
 ### A tabular foundation model on the target route is a null result
 
 TabICL (2.2.0, BSD-3, Inria Soda) is an in-context tabular model: the training rows
