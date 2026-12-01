@@ -128,9 +128,9 @@ leaderboard is a held-out set that stops being one after a few probes.
 
 | field | answer | why |
 |---|---|---|
-| Model Name | *to decide* | shown on the leaderboard |
-| Team | *to decide* | |
-| Git Repo URL | the public URL | |
+| Model Name | `Routed Compartment Stack` | shown on the leaderboard |
+| Team | `Wim Dehaen` | |
+| Git Repo URL | `https://github.com/dehaenw/jumpcp-2k-compartment-stack` | |
 | Commit Hash | the full hash of the tested commit | not a branch name |
 | Short Description | see below | |
 | Training Dataset | `JUMPCP-2k-500` | the 500px set, nothing else |
