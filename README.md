@@ -120,3 +120,12 @@ python src/verify_cnn.py && python src/verify_submission.py && bash src/run_cont
 - [PREREGISTRATION.md](PREREGISTRATION.md) — what we expect on the public
   leaderboard, written before submitting, and what each outcome would mean.
 - [SUBMITTING.md](SUBMITTING.md) — how this repository becomes a leaderboard entry.
+
+## Disclosure
+
+This entry was developed autonomously by Claude Opus 5 running in Claude Code,
+under human steering: the human set the goal and the constraints, decided what to
+pursue and what to freeze, and the model wrote the code, ran the measurements and
+wrote the notes. Every number in this repository and in
+[PREREGISTRATION.md](PREREGISTRATION.md) was measured by running the code here, not
+estimated.
